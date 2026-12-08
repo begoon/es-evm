@@ -196,6 +196,9 @@ describe("assembler", () => {
   test("reports an undefined symbol with its column", () => {
     expect(diagnostic(program("         L     1,NOWHERE"))).toEqual({ line: 4, column: 18, detail: "undefined symbol NOWHERE" });
   });
+  test("points errors in a macro expansion at the macro call", () => {
+    expect(diagnostic(program("         GET   NOWHERE,AREA\nAREA     DS    CL80"))).toEqual({ line: 4, column: 16, detail: "undefined symbol NOWHERE" });
+  });
   test("requires a USING for relocatable addresses", () => {
     const source = ["TEST     START 0", "         L     1,WORD", "WORD     DC    F'1'", "         END"].join("\n");
     expect(diagnostic(source).detail).toBe("address is not covered by an active USING");
