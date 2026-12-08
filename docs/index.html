@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#eef0f2">
+  <title>ЕС ЭВМ Playground</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='1' y='1' width='30' height='30' rx='6' fill='%23eef0f2' stroke='%23996b2e' stroke-width='2'/%3E%3Ctext x='16' y='21' font-family='monospace' font-size='12' font-weight='700' text-anchor='middle' fill='%23854f0b'%3E%D0%95%D0%A1%3C/text%3E%3C/svg%3E">
+  <script>
+    try {
+      if (localStorage.getItem("es-evm-playground.theme") === "dark") document.documentElement.dataset.theme = "dark";
+    } catch {}
+  </script>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./app.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="identity"><span class="mark" aria-hidden="true">ЕС</span><h1>ЕС ЭВМ Playground</h1></div>
+    <div class="actions">
+      <label for="examples" class="sr-only">Examples</label>
+      <select id="examples">
+        <option value="">Load example…</option>
+        <option value="hello">Hello, EC!</option>
+        <option value="addtwo">Add two integers</option>
+        <option value="sumarray">Sum an array</option>
+        <option value="expression">Book example 4.35</option>
+        <option value="factorial">Factorials</option>
+        <option value="invoice">Decimal invoice</option>
+        <option value="sqrt">Square roots</option>
+        <option value="upper">Capitals and words</option>
+        <option value="sort">Bubble sort</option>
+        <option value="gcd">GCD subroutine</option>
+      </select>
+      <button id="run" class="primary" disabled><span aria-hidden="true">▶</span> Run <kbd>⌘/Ctrl ↵</kbd></button>
+      <button id="theme" class="theme-toggle" type="button" aria-label="Dark mode" aria-pressed="false" title="Switch to dark mode"><span aria-hidden="true">☾</span></button>
+    </div>
+  </header>
+  <main class="workspace">
+    <section class="panel source" aria-labelledby="source-title">
+      <header class="panel-header"><h2 id="source-title">Source</h2><span id="save-status" class="secondary" role="status"></span></header>
+      <div class="tabstrip">
+        <div id="tabs" class="tabs" role="tablist" aria-label="Source files"></div>
+        <button id="add-tab" class="add-tab" aria-label="New source tab" title="New source tab">+</button>
+      </div>
+      <label class="file-name" for="file-name">Name <input id="file-name" type="text" autocomplete="off" spellcheck="false"></label>
+      <div class="editor" id="source-panel" role="tabpanel">
+        <div class="gutter" aria-hidden="true"><div id="line-numbers"></div></div>
+        <div class="code-area">
+          <div class="code-layer" aria-hidden="true"><div id="highlight"></div></div>
+          <textarea id="source" aria-label="Assembly source" aria-describedby="diagnostic" wrap="off" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off"></textarea>
+        </div>
+      </div>
+      <div class="editor-status">
+        <span id="diagnostic" role="status"></span>
+        <button id="jump-error" type="button" hidden>Go to error</button>
+        <span id="cursor" class="secondary">Ln 1, Col 1</span>
+      </div>
+    </section>
+    <div class="right">
+      <section class="panel machine-panel" aria-labelledby="machine-title">
+        <header class="panel-header machine-header">
+          <h2 id="machine-title" class="sr-only">Machine state</h2>
+          <div class="view-switch" role="tablist" aria-label="Machine view">
+            <button id="view-memory" type="button" role="tab" aria-selected="true" aria-controls="memory-view">Memory</button>
+            <button id="view-listing" type="button" role="tab" aria-selected="false" aria-controls="listing-view">Listing</button>
+          </div>
+          <form id="memory-jump">
+            <label class="follow"><input id="follow" type="checkbox" autocomplete="off"> Follow</label>
+            <label for="address" class="sr-only">Hex address</label>
+            <input id="address" inputmode="text" spellcheck="false" autocomplete="off" placeholder="1000" size="4" maxlength="6">
+            <button>Go</button>
+          </form>
+        </header>
+        <div class="cpu" aria-label="Registers">
+          <div class="psw"><span class="cpu-name" title="Program status word (BC mode)">PSW</span><span id="psw">—</span><span class="cpu-name" title="Condition code">CC</span><span id="cc">—</span></div>
+          <div id="gpr" class="gpr"></div>
+          <div id="fpr" class="fpr"></div>
+        </div>
+        <div id="memory-view" class="memory-grid" role="tabpanel" aria-labelledby="view-memory">
+          <div class="memory-row memory-head" aria-hidden="true"><span>ADDR</span><span>00 01 02 03 04 05 06 07 08 09 0A 0B 0C 0D 0E 0F</span><span>ДКОИ</span></div>
+          <div id="memory-scroll" tabindex="0" aria-label="Memory dump, 16 bytes per row"><div id="memory-rows"></div></div>
+        </div>
+        <pre id="listing-view" class="listing" role="tabpanel" aria-labelledby="view-listing" tabindex="0" hidden></pre>
+        <footer class="memory-status">
+          <div class="memory-state-group">
+            <span id="memory-state">Loaded program</span>
+            <button id="reset-memory" type="button" hidden>Reset</button>
+          </div>
+          <span id="load-info"></span>
+          <span>64 KiB</span>
+        </footer>
+      </section>
+      <section class="panel console" aria-labelledby="io-title">
+        <header class="panel-header"><h2 id="io-title">Console</h2><span id="run-status" class="secondary" role="status">Ready</span></header>
+        <div class="io">
+          <label class="io-block">
+            <span class="io-label">SYSOUT</span>
+            <pre id="output" tabindex="0" aria-label="Program output" aria-live="polite"></pre>
+          </label>
+          <label class="io-block">
+            <span class="io-label">SYSIN <span class="secondary">· one card per line</span></span>
+            <textarea id="input" spellcheck="false" placeholder="Records read by GET"></textarea>
+          </label>
+        </div>
+      </section>
+    </div>
+  </main>
+  <dialog id="close-tab-dialog" aria-labelledby="close-tab-title" aria-describedby="close-tab-message">
+    <form method="dialog">
+      <h2 id="close-tab-title">Close tab?</h2>
+      <p id="close-tab-message"></p>
+      <div class="dialog-actions">
+        <button value="cancel" autofocus>Cancel</button>
+        <button value="close" class="danger">Close tab</button>
+      </div>
+    </form>
+  </dialog>
+  <noscript>This playground requires JavaScript.</noscript>
+</body>
+</html>
