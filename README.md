@@ -2,8 +2,8 @@
 
 An assembler, a simulator and a browser playground for the assembly
 language of the ЕС ЭВМ (Единая система ЭВМ), the Soviet System/360-compatible
-mainframes. The language follows З. П. Вострикова, «Программирование на языке
-ассемблера ЕС ЭВМ» (1981).
+mainframes. The language follows З. П. Вострикова, [«Программирование на языке
+ассемблера ЕС ЭВМ» (1981)](<Вострикова З.П., Программирование на языке ассемблера ЕС ЭВМ (1981).pdf>).
 
 **Playground: <https://demin.ws/es-evm/>**
 
