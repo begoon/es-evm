@@ -15,12 +15,14 @@ function readInput() {
 export function main(args: string[], command = "bun essim.ts") {
   try {
     const [path, ...options] = args;
-    const usage = `usage: ${command} program.obj|program.asm [--trace] [--max-steps=N]`;
+    const usage = `usage: ${command} program.obj|program.asm [--trace] [--regs] [--max-steps=N]`;
     if (!path || path.startsWith("--")) throw new Error(usage);
     let trace = false;
+    let registers = false;
     let maxSteps = 10_000_000;
     for (const option of options) {
       if (option === "--trace") trace = true;
+      else if (option === "--regs") registers = true;
       else if (/^--max-steps=[1-9]\d*$/.test(option)) maxSteps = Number(option.slice(12));
       else throw new Error(`unknown option ${option}\n${usage}`);
     }
@@ -40,6 +42,9 @@ export function main(args: string[], command = "bun essim.ts") {
       diagnostic: text => console.error(text),
     }).load(deck);
     const outcome = machine.run();
+    if (registers && outcome.kind !== "abend") {
+      for (const line of machine.registerDump()) console.error(line);
+    }
     if (outcome.kind === "exit") process.exitCode = outcome.returnCode & 255;
     else if (outcome.kind === "limit") {
       console.error(`stopped after ${machine.steps} instructions (--max-steps)`);

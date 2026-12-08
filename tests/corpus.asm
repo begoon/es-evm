@@ -1,5 +1,7 @@
 * Encoding corpus: every instruction and addressing form, compared
 * byte for byte with an independent System/360 assembler (z390).
+* z390 pads odd-length literals to halfwords and HLASM does not, so
+* the corpus has only one one-byte literal, placed last in the pool.
 CORPUS   START 0
          BALR  12,0
          USING *,12
@@ -144,7 +146,7 @@ CORPUS   START 0
          ZAP   PACKED,PACKED+1(2)
          CP    PACKED,=P'999'
          MP    DOUBLE,=P'25'
-         DP    DOUBLE,=P'7'
+         DP    DOUBLE,=PL2'7'
          PACK  DOUBLE,AREA(5)
          UNPK  AREA,PACKED
          MVO   PACKED,BYTE

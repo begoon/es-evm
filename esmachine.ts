@@ -160,15 +160,21 @@ export class Machine {
     this.options.diagnostic?.(`${hex(at, 6)}  ${bytes.padEnd(12)}  ${text.padEnd(28)} CC=${this.cc}`);
   }
 
+  /** PSW, general and floating-point registers as printable lines. */
+  registerDump() {
+    const lines = [`PSW ${this.psw()}`];
+    for (let row = 0; row < 16; row += 4) {
+      lines.push(Array.from({ length: 4 }, (_, i) => `R${String(row + i).padEnd(2)} ${hex(this.gpr[row + i], 8)}`).join("  "));
+    }
+    lines.push(this.fpr.map((value, i) => `F${i * 2} ${value.toString(16).toUpperCase().padStart(16, "0")}`).join("  "));
+    return lines;
+  }
+
   private dump() {
     const say = this.options.diagnostic;
     if (!say || this.outcome?.kind !== "abend") return;
     say(`ABEND ${this.outcome.code}  ${this.outcome.reason}`);
-    say(`PSW ${this.psw()}`);
-    for (let row = 0; row < 16; row += 4) {
-      say(Array.from({ length: 4 }, (_, i) => `R${String(row + i).padEnd(2)} ${hex(this.gpr[row + i], 8)}`).join("  "));
-    }
-    say(this.fpr.map((value, i) => `F${i * 2} ${value.toString(16).toUpperCase().padStart(16, "0")}`).join("  "));
+    for (const line of this.registerDump()) say(line);
   }
 
   // -------------------------------------------------------------------------
