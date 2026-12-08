@@ -493,7 +493,7 @@ function zonedBytes(text: string, length: number) {
 /** Encode one copy of a constant. `address` resolves A/Y values. */
 function constantBytes(
   constant: Constant,
-  evaluateValue: (text: string) => Value,
+  evaluateValue: (text: string, offset: number) => Value,
   relocate: (offset: number, length: number, section: number) => void,
 ): number[] {
   const { type, length } = constant;
@@ -523,9 +523,10 @@ function constantBytes(
       }
       case "F":
       case "H": {
-        const text = raw.trim();
-        if (!/^[+-]?\d+$/.test(text)) throw new Error(`invalid ${type} constant ${raw}`);
-        const value = Number(text);
+        // An exponent scales by a power of ten, as in the book's F'1E3'.
+        const match = /^([+-]?\d+)(?:E\+?(\d+))?$/i.exec(raw.trim());
+        if (!match) throw new Error(`invalid ${type} constant ${raw}`);
+        const value = Number(match[1]) * 10 ** Number(match[2] ?? 0);
         const limit = 2 ** (length * 8 - 1);
         if (value < -limit || value >= limit) throw new Error(`${type} constant ${raw} does not fit in ${length} bytes`);
         bytes.push(...integerBytes(value, length));
@@ -550,7 +551,7 @@ function constantBytes(
       }
       case "A":
       case "Y": {
-        const value = evaluateValue(raw);
+        const value = evaluateValue(raw, start);
         if (value.section) {
           if (length < 2) throw new Error(`relocatable ${type}-constant needs a length of at least 2`);
           relocate(start, length, value.section);
@@ -701,7 +702,9 @@ export function assemble(source: string): Assembly {
       const size = constantSize(literal.constant);
       return [8, 4, 2].find(b => literal.constant.alignment === b || size % b === 0) ?? 1;
     };
-    const sorted = [...pendingLiterals].sort((a, b) => boundary(b) - boundary(a));
+    // Within a group, types aligned by nature (F, A, E, H, ...) come first.
+    const natural = (literal: Literal) => (literal.constant.alignment === boundary(literal) ? 0 : 1);
+    const sorted = [...pendingLiterals].sort((a, b) => boundary(b) - boundary(a) || natural(a) - natural(b));
     for (const literal of sorted) {
       align(section, literal.constant.alignment);
       literal.address = section.location;
@@ -954,10 +957,10 @@ export function assemble(source: string): Assembly {
     return best;
   }
 
-  function context(item: Item): Context {
+  function context(item: Item, address = item.address): Context {
     return {
       symbol: name => symbols.get(name),
-      location: () => ({ value: item.address, section: item.section.id }),
+      location: () => ({ value: address, section: item.section.id }),
       literal: text => {
         const literal = literals.get(text);
         if (!literal || literal.address === undefined) throw new Error(`literal ${text} has no pool`);
@@ -968,6 +971,11 @@ export function assemble(source: string): Assembly {
 
   function valueOf(item: Item, text: string) {
     return evaluate(text, context(item));
+  }
+
+  /** In a constant, * is the address of the value being assembled. */
+  function valueAt(item: Item, address: number, text: string) {
+    return evaluate(text, context(item, address));
   }
 
   function absolute(item: Item, text: string, low: number, high: number, what: string) {
@@ -1129,7 +1137,7 @@ export function assemble(source: string): Assembly {
           const bytes: number[] = [];
           for (let copy = 0; copy < constant.duplication; copy++) {
             const offset = bytes.length;
-            bytes.push(...constantBytes(constant, text => valueOf(item, text), (at, length, target) => {
+            bytes.push(...constantBytes(constant, (text, at) => valueAt(item, item.address + offset + at, text), (at, length, target) => {
               // Only addresses in the control section move when it is loaded.
               if (target === section.id) relocations.push({ address: item.address + offset + at, length });
             }));
@@ -1144,7 +1152,7 @@ export function assemble(source: string): Assembly {
           const bytes: number[] = [];
           for (let copy = 0; copy < constant.duplication; copy++) {
             const offset = bytes.length;
-            bytes.push(...constantBytes(constant, text => valueOf(item, text), (at, length, target) => {
+            bytes.push(...constantBytes(constant, (text, at) => valueAt(item, item.address + offset + at, text), (at, length, target) => {
               // Only addresses in the control section move when it is loaded.
               if (target === section.id) relocations.push({ address: item.address + offset + at, length });
             }));
@@ -1211,7 +1219,8 @@ export function assemble(source: string): Assembly {
     if (last && last.address + last.bytes.length === address) last.bytes.push(memory.get(address)!);
     else text.push({ address, bytes: [memory.get(address)!] });
   }
-  const length = section.highest - origin;
+  // The section length is rounded up to a doubleword, the unit the loader allocates.
+  const length = Math.ceil((section.highest - origin) / 8) * 8;
   const module: ObjectModule = {
     name: section.name || "ES",
     origin,
